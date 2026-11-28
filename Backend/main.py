@@ -193,3 +193,5 @@ async def reconstruct_3d(files: List[UploadFile] = File(...)):
 
     glb_bytes = scene.export(file_type="glb")
     return Response(content=glb_bytes, media_type="model/gltf-binary")
+
+build_smoothed_mesh = build_mesh
