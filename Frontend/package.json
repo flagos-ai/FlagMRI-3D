@@ -1,0 +1,23 @@
+{
+  "name": "flagmri-frontend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@originjs/vite-plugin-commonjs": "^1.0.3",
+    "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "@cornerstonejs/core": "^5.20.3",
+    "@cornerstonejs/dicom-image-loader": "^5.20.3",
+    "@cornerstonejs/tools": "^5.20.3",
+    "dicom-parser": "^1.8.21",
+    "events": "^3.3.0",
+    "three": "^0.187.0"
+  }
+}

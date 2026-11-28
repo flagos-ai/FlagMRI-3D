@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FlagMRI-3D — Clinical 4-Panel Workstation</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        background-color: #0b0d10;
+        color: #e6edf3;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        user-select: none;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 16px;
+        background: #161b22;
+        border-bottom: 1px solid #30363d;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .title { font-size: 15px; font-weight: 600; letter-spacing: 0.3px; }
+      .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .divider { width: 1px; height: 22px; background: #30363d; margin: 0 4px; }
+      button, .file-btn {
+        background: #21262d;
+        color: #e6edf3;
+        border: 1px solid #30363d;
+        padding: 5px 10px;
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: pointer;
+        transition: background 0.15s, border-color 0.15s;
+      }
+      button:hover, .file-btn:hover { background: #30363d; }
+      button.active-tool {
+        background: #1f6feb;
+        border-color: #58a6ff;
+        color: #ffffff;
+        font-weight: 600;
+      }
+      .file-btn input { display: none; }
+      .hint { color: #8b949e; font-size: 11px; }
+
+      .workspace {
+        flex: 1;
+        display: flex;
+        overflow: hidden;
+        position: relative;
+      }
+      aside#inspector {
+        width: 250px;
+        background: #11151c;
+        border-right: 1px solid #30363d;
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+        padding: 12px;
+        gap: 10px;
+      }
+      .inspector-header {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: #8b949e;
+      }
+      .summary-box {
+        background: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 8px;
+        padding: 10px;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .series-list { display: flex; flex-direction: column; gap: 8px; }
+      .series-card {
+        background: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 8px;
+        padding: 10px;
+        cursor: pointer;
+      }
+      .series-card:hover { background: #1c222b; }
+      .series-card.active { border-color: #58a6ff; background: #1a2433; }
+      .series-title {
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 4px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+      }
+      .badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+      .badge.ready { background: #1f4d2e; color: #7ee787; }
+      .badge.small { background: #3d2e14; color: #e3b341; }
+      .series-meta { font-size: 11px; color: #8b949e; line-height: 1.45; }
+
+      main.grid-4 {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        gap: 2px;
+        background: #30363d;
+        overflow: hidden;
+      }
+      main.grid-4.maximized {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr;
+      }
+      .panel {
+        position: relative;
+        background: #000000;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      main.grid-4.maximized .panel:not(.is-max) {
+        display: none;
+      }
+      .panel-label {
+        position: absolute;
+        top: 8px;
+        left: 10px;
+        z-index: 5;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 4px;
+        background: rgba(13, 17, 23, 0.8);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        pointer-events: none;
+      }
+      .panel-label.axial { color: #58a6ff; }
+      .panel-label.coronal { color: #7ee787; }
+      .panel-label.sagittal { color: #f0883e; }
+      .panel-label.vol3d { color: #d2a8ff; }
+
+      .voxel-readout {
+        position: absolute;
+        top: 8px;
+        right: 10px;
+        z-index: 5;
+        font-size: 11px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #c9d1d9;
+        padding: 3px 8px;
+        border-radius: 4px;
+        background: rgba(13, 17, 23, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        pointer-events: none;
+        display: none;
+      }
+      .panel canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .panel-hud {
+        position: absolute;
+        bottom: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 5;
+        background: rgba(22, 27, 34, 0.88);
+        border: 1px solid #30363d;
+        padding: 4px 10px;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .panel-hud input[type="range"] { width: 100px; cursor: pointer; }
+
+      /* Drag & Drop Overlay */
+      #dropOverlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(31, 111, 235, 0.22);
+        border: 3px dashed #58a6ff;
+        z-index: 999;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        font-weight: 600;
+        color: #ffffff;
+        backdrop-filter: blur(3px);
+        pointer-events: none;
+      }
+      #dropOverlay.visible { display: flex; }
+    </style>
+  </head>
+  <body>
+    <div id="dropOverlay">Drop DICOM files or folder anywhere to load</div>
+
+    <header>
+      <div class="title">FlagMRI-3D Workstation</div>
+      <div class="controls">
+        <label class="file-btn">
+          Load DICOMs
+          <input type="file" id="dicomInput" multiple accept=".dcm,application/dicom" />
+        </label>
+        <div class="divider"></div>
+        <button class="tool-btn active-tool" data-tool="crosshair" title="Click/drag to navigate all 4 panels">Crosshair</button>
+        <button class="tool-btn" data-tool="wl" title="Drag to adjust Window/Level">W/L</button>
+        <button class="tool-btn" data-tool="ruler" title="Drag to measure in millimeters">Ruler (mm)</button>
+        <button class="tool-btn" data-tool="zoom" title="Drag up/down to zoom 2D panel">Zoom</button>
+        <button class="tool-btn" data-tool="pan" title="Drag to pan 2D panel">Pan</button>
+        <div class="divider"></div>
+        <button id="clearRulersBtn">Clear Rulers</button>
+        <button id="invertBtn">Invert</button>
+        <button id="resetBtn">Reset All</button>
+      </div>
+      <div class="hint">Double-click any panel for Full Screen | Drop folder to load</div>
+    </header>
+
+    <div class="workspace">
+      <aside id="inspector">
+        <div class="inspector-header">Metadata Inspector</div>
+        <div id="summaryBox" class="summary-box">
+          Click <strong>Load DICOMs</strong> or drag &amp; drop a folder of <code>.dcm</code> files here.
+        </div>
+        <div id="seriesList" class="series-list"></div>
+      </aside>
+
+      <main class="grid-4" id="grid4">
+        <div class="panel" id="axialPanel">
+          <div class="panel-label axial">AXIAL (Z)</div>
+          <div class="voxel-readout" id="axialReadout"></div>
+          <canvas id="axialCanvas"></canvas>
+          <div class="panel-hud">
+            <span id="axialInfo">Z: -</span>
+            <input type="range" id="axialSlider" min="0" max="0" value="0" disabled />
+          </div>
+        </div>
+
+        <div class="panel" id="coronalPanel">
+          <div class="panel-label coronal">CORONAL (Y)</div>
+          <div class="voxel-readout" id="coronalReadout"></div>
+          <canvas id="coronalCanvas"></canvas>
+          <div class="panel-hud">
+            <span id="coronalInfo">Y: -</span>
+            <input type="range" id="coronalSlider" min="0" max="0" value="0" disabled />
+          </div>
+        </div>
+
+        <div class="panel" id="sagittalPanel">
+          <div class="panel-label sagittal">SAGITTAL (X)</div>
+          <div class="voxel-readout" id="sagittalReadout"></div>
+          <canvas id="sagittalCanvas"></canvas>
+          <div class="panel-hud">
+            <span id="sagittalInfo">X: -</span>
+            <input type="range" id="sagittalSlider" min="0" max="0" value="0" disabled />
+          </div>
+        </div>
+
+       <div class="panel" id="vol3dPanel">
+          <div class="panel-label vol3d">3D VOLUME</div>
+          <div id="vol3dContainer" style="width:100%; height:100%;"></div>
+          <div class="panel-hud" style="flex-direction: column; gap: 6px; padding: 6px 12px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <select id="renderMode" style="background:#21262d; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:2px 6px; font-size:11px;" disabled>
+                <option value="0">Anatomical Shaded</option>
+                <option value="1">Clinical Grayscale</option>
+                <option value="2">Hot Metal (Thermal)</option>
+                <option value="3">MIP (X-Ray)</option>
+              </select>
+              <span>Thresh</span>
+              <input type="range" id="thresholdSlider" min="0.02" max="0.60" step="0.01" value="0.12" style="width: 75px;" disabled />
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center;">
+              <label style="display:flex; align-items:center; gap:4px; color:#58a6ff;">
+                <input type="checkbox" id="clipZ" disabled /> Z
+                <input type="range" id="clipZSlider" min="0" max="0" value="0" style="width:65px;" disabled />
+              </label>
+              <label style="display:flex; align-items:center; gap:4px; color:#7ee787;">
+                <input type="checkbox" id="clipY" disabled /> Y
+                <input type="range" id="clipYSlider" min="0" max="0" value="0" style="width:65px;" disabled />
+              </label>
+              <label style="display:flex; align-items:center; gap:4px; color:#f0883e;">
+                <input type="checkbox" id="clipX" disabled /> X
+                <input type="range" id="clipXSlider" min="0" max="0" value="0" style="width:65px;" disabled />
+              </label>
+            </div>
+          </div>
+        </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
