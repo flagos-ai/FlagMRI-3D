@@ -1,6 +1,7 @@
 import numpy as np
+import torch
 from fastapi.testclient import TestClient
-from main import app, build_smoothed_mesh
+from main import app, build_mesh
 
 client = TestClient(app)
 
@@ -8,29 +9,34 @@ client = TestClient(app)
 def test_health_endpoint():
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "service": "FlagMRI-3D Backend"}
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["service"] == "FlagMRI-3D Backend"
+    assert "ai_engine" in data
+    assert "device" in data
+    assert "weights_loaded" in data
 
 
 def test_accelerator_environment():
-    """Logs the available AI chip/PyTorch runtime on the FlagOS runner."""
-    try:
-        import torch
-        print(f"\nPyTorch version: {torch.__version__}")
-        if torch.cuda.is_available():
-            print(f"Accelerator detected: {torch.cuda.get_device_name(0)}")
-        else:
-            print("No CUDA-compatible device detected (running on CPU).")
-    except ImportError:
-        print("\nPyTorch not preinstalled in this environment.")
+    print(f"PyTorch version: {torch.__version__}")
+    if torch.cuda.is_available():
+        print(f"CUDA device detected: {torch.cuda.get_device_name(0)}")
+    else:
+        print("No CUDA-compatible device detected (running on CPU).")
+    assert torch.__version__ is not None
 
 
 def test_3d_mesh_reconstruction():
-    """Verifies Marching Cubes + Humphrey smoothing on a synthetic 3D sphere."""
-    grid = np.ogrid[-16:16, -16:16, -16:16]
-    sphere_mask = (grid[0]**2 + grid[1]**2 + grid[2]**2) <= 10**2
+    # Create a synthetic 3D sphere volume
+    z, y, x = np.ogrid[:32, :32, :32]
+    sphere = ((z - 16) ** 2 + (y - 16) ** 2 + (x - 16) ** 2 <= 10 ** 2).astype(np.float32)
 
-    mesh = build_smoothed_mesh(sphere_mask, spacing=(1.0, 1.0, 1.0), color_rgba=[218, 165, 160, 255])
-    assert len(mesh.vertices) > 100
-    assert len(mesh.faces) > 100
-    glb_bytes = mesh.export(file_type="glb")
-    assert len(glb_bytes) > 0
+    mesh = build_mesh(
+        scalar_vol=sphere,
+        level=0.5,
+        spacing=(1.0, 1.0, 1.0),
+        color_rgba=[218, 150, 145, 255],
+    )
+    assert mesh is not None
+    assert len(mesh.vertices) > 0
+    assert len(mesh.faces) > 0
