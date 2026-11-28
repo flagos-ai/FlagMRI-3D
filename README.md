@@ -25,3 +25,18 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
+```
+Verify at `http://127.0.0.1:8000/health`.
+
+### Frontend
+```bash
+cd Frontend
+npm install
+npm run dev
+```
+
+## Roadmap
+- [x] FastAPI 3D reconstruction backend (`/reconstruct-3d`)
+- [x] Automated FlagOS CI workflow (`corex501`, `metax310`)
+- [ ] Connect Frontend 3D viewport to `/reconstruct-3d` `.glb` output
+- [ ] Integrate PyTorch/MONAI 3D brain & tumor segmentation accelerated by FlagOS
