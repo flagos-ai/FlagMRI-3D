@@ -6,3 +6,6 @@ numpy
 scipy
 scikit-image
 trimesh
+monai
+nibabel
+einops

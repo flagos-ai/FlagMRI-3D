@@ -1,6 +1,13 @@
 import dicomParser from 'dicom-parser';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import {
+  build3DAtlas,
+  setAtlasClip,
+  isolateLayer,
+  getAtlasLayers,
+  pickAtlasLayer,
+} from './atlasLoader';
 
 // --- DOM Elements ---
 const dicomInput = document.getElementById('dicomInput');
@@ -43,6 +50,7 @@ const vol3dContainer = document.getElementById('vol3dContainer');
 let allSeries = [];
 let activeSeriesIndex = -1;
 let volume = null; // { data, dims: [X, Y, Z], spacing: [sx, sy, sz], min, max }
+let currentAtlas = null;
 
 let idxX = 0;
 let idxY = 0;
@@ -68,6 +76,7 @@ camera.position.set(1.6, 1.1, 1.6);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.localClippingEnabled = true;
 vol3dContainer.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -124,20 +133,28 @@ toolButtons.forEach((btn) => {
   });
 });
 
-// --- Sync 2D Slice Positions to 3D Clipping Shader ---
+// --- Sync 2D Slice Positions to 3D Volume & 3D Atlas Clipping ---
 function update3DClipping() {
-  if (!volume || !volumeMaterial) return;
+  if (!volume) return;
   const [X, Y, Z] = volume.dims;
-  volumeMaterial.uniforms.uClipPos.value.set(
-    idxX / Math.max(1, X - 1),
-    idxY / Math.max(1, Y - 1),
-    idxZ / Math.max(1, Z - 1)
-  );
-  volumeMaterial.uniforms.uClipEnabled.value.set(
-    clipX.checked ? 1.0 : 0.0,
-    clipY.checked ? 1.0 : 0.0,
-    clipZ.checked ? 1.0 : 0.0
-  );
+  const normX = idxX / Math.max(1, X - 1);
+  const normY = idxY / Math.max(1, Y - 1);
+  const normZ = idxZ / Math.max(1, Z - 1);
+
+  if (volumeMaterial) {
+    volumeMaterial.uniforms.uClipPos.value.set(normX, normY, normZ);
+    volumeMaterial.uniforms.uClipEnabled.value.set(
+      clipX.checked ? 1.0 : 0.0,
+      clipY.checked ? 1.0 : 0.0,
+      clipZ.checked ? 1.0 : 0.0
+    );
+  }
+
+  // Sync the AI 3D Brain (.glb) clipping planes (Three.js Y = volume Z, Three.js Z = volume Y)
+  setAtlasClip(currentAtlas, 'x', clipX.checked, normX);
+  setAtlasClip(currentAtlas, 'z', clipY.checked, normY);
+  setAtlasClip(currentAtlas, 'y', clipZ.checked, normZ);
+
   clipXSlider.value = idxX;
   clipYSlider.value = idxY;
   clipZSlider.value = idxZ;
@@ -968,4 +985,105 @@ resetBtn.addEventListener('click', () => {
   camera.position.set(1.6, 1.1, 1.6);
   controls.reset();
   renderAll2D();
+});
+
+// --- AI 3D Brain & Structure Isolation UI ---
+const buildAtlasBtn = document.getElementById('buildAtlasBtn');
+const view3dMode = document.getElementById('view3dMode');
+let isolatedLayerName = null;
+
+// Floating BrainFacts-style Anatomy HUD inside the 3D viewport
+const atlasHud = document.createElement('div');
+atlasHud.style.cssText = `
+  position: absolute; top: 10px; right: 10px; z-index: 20;
+  background: rgba(13, 17, 23, 0.85); border: 1px solid #30363d;
+  border-radius: 8px; padding: 8px 10px; color: #e6edf3;
+  font-size: 12px; min-width: 150px; display: none;
+`;
+vol3dContainer.style.position = 'relative';
+vol3dContainer.appendChild(atlasHud);
+
+function renderAtlasHud() {
+  if (!currentAtlas || view3dMode?.value !== 'atlas') {
+    atlasHud.style.display = 'none';
+    return;
+  }
+  const layers = getAtlasLayers(currentAtlas);
+  atlasHud.style.display = 'block';
+  atlasHud.innerHTML = `
+    <div style="font-weight:600; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+      <span>Structures</span>
+      <button id="showAllStructures" style="font-size:10px; background:#21262d; color:#e6edf3; border:1px solid #30363d; border-radius:4px; padding:2px 6px; cursor:pointer;">All</button>
+    </div>
+    ${layers.map((l) => `
+      <div data-layer="${l.name}" style="
+        display:flex; align-items:center; gap:6px; padding:4px 6px; border-radius:4px; cursor:pointer;
+        background: ${isolatedLayerName === l.name ? '#1f6feb44' : 'transparent'};
+      ">
+        <span style="width:10px; height:10px; border-radius:50%; background:${l.hex}; display:inline-block;"></span>
+        <span>${l.label}</span>
+      </div>
+    `).join('')}
+  `;
+
+  atlasHud.querySelector('#showAllStructures')?.addEventListener('click', () => {
+    isolatedLayerName = null;
+    isolateLayer(currentAtlas, null);
+    renderAtlasHud();
+  });
+
+  atlasHud.querySelectorAll('[data-layer]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const name = el.dataset.layer;
+      isolatedLayerName = isolatedLayerName === name ? null : name;
+      isolateLayer(currentAtlas, isolatedLayerName);
+      renderAtlasHud();
+    });
+  });
+}
+
+function set3DViewMode(mode) {
+  if (view3dMode) view3dMode.value = mode;
+  if (volumeMesh) volumeMesh.visible = mode === 'volume';
+  if (currentAtlas) currentAtlas.visible = mode === 'atlas';
+  renderAtlasHud();
+}
+
+view3dMode?.addEventListener('change', (e) => set3DViewMode(e.target.value));
+
+// Click directly on the 3D Brain to isolate a structure
+renderer.domElement.addEventListener('click', (e) => {
+  if (view3dMode?.value !== 'atlas' || !currentAtlas) return;
+  const hit = pickAtlasLayer(e, camera, renderer, currentAtlas);
+  if (hit) {
+    isolatedLayerName = isolatedLayerName === hit ? null : hit;
+    isolateLayer(currentAtlas, isolatedLayerName);
+    renderAtlasHud();
+  }
+});
+
+buildAtlasBtn?.addEventListener('click', async () => {
+  const files = dicomInput?.files;
+  if (!files || files.length < 10) {
+    alert('Please load a DICOM folder (at least 10 .dcm slices) first.');
+    return;
+  }
+
+  buildAtlasBtn.disabled = true;
+  buildAtlasBtn.textContent = 'Running AI...';
+
+  try {
+    currentAtlas = await build3DAtlas(files, scene, renderer);
+    isolatedLayerName = null;
+    update3DClipping();
+    if (view3dMode) view3dMode.disabled = false;
+    set3DViewMode('atlas');
+    buildAtlasBtn.textContent = 'AI 3D Brain';
+  } catch (err) {
+    console.error(err);
+    alert('AI 3D Brain failed. Make sure the FastAPI backend is running on port 8000.');
+    buildAtlasBtn.textContent = 'AI 3D Brain';
+  } finally {
+    buildAtlasBtn.disabled = false;
+  }
 });
