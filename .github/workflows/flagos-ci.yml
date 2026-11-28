@@ -1,0 +1,40 @@
+name: FlagMRI-3D Backend CI (FlagOS Runners)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'Backend/**'
+      - '.github/workflows/flagos-ci.yml'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch: # Allows manual trigger from the GitHub Actions tab
+
+jobs:
+  backend-test:
+    name: Test on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [corex501, metax310]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Python & Hardware
+        run: |
+          python3 --version
+          which python3
+
+      - name: Install Backend Dependencies
+        working-directory: Backend
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install -r requirements.txt pytest httpx
+
+      - name: Run Backend & 3D Mesh Tests
+        working-directory: Backend
+        run: |
+          pytest test_backend.py -v -s
