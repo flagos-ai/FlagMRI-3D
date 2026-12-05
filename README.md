@@ -19,11 +19,12 @@ https://github.com/user-attachments/assets/355671c1-4fa5-4506-8113-669eef2da6f6
 
 ## Sample MRI Test Data
 
-To keep the repository lightweight, sample DICOM files are not bundled in this repository (`SampleData/` is intentionally kept empty). You can download a free full-series brain MRI DICOM `.zip` from **Saga IT** (CC-BY licensed, sourced from NCI Imaging Data Commons):
+To keep the repository lightweight, sample DICOM files are not bundled in this repository (`SampleData/` is intentionally kept empty). You can download the exact brain MRI series used in the demo video from **Saga IT** (CC-BY licensed, sourced from NCI Imaging Data Commons):
 
-- **MRI Test Dataset:** [Saga IT – Sample DICOM Files](https://saga-it.com/dicom/samples)
+- **Website:** [Saga IT – Sample DICOM Files](https://saga-it.com/dicom/samples)
+- **Dataset:** Under the **MRI** tab, download **"Head MRI: Vestibular Schwannoma Routine MRI"** (full series `.zip`).
 
-Unzip the downloaded full-series archive so that all `.dcm` slices are inside a single directory before loading it in the app.
+Unzip the downloaded archive so that all `.dcm` slices are inside a single directory before loading it in the app.
 
 ---
 
