@@ -19,11 +19,11 @@ https://github.com/user-attachments/assets/355671c1-4fa5-4506-8113-669eef2da6f6
 
 ## Sample MRI Test Data
 
-You can use the sample files in `SampleData/` or download a T1-weighted brain MRI DICOM test series from:
+To keep the repository lightweight, sample DICOM files are not bundled in this repository (`SampleData/` is intentionally kept empty). You can download a free full-series brain MRI DICOM `.zip` from **Saga IT** (CC-BY licensed, sourced from NCI Imaging Data Commons):
 
-- **MRI Test Dataset:** [Download Sample Brain MRI DICOM]([PASTE_MRI_DATASET_LINK_HERE])
+- **MRI Test Dataset:** [Saga IT – Sample DICOM Files](https://saga-it.com/dicom/samples)
 
-Unzip the downloaded folder so that all `.dcm` slices are inside a single directory before loading it in the app.
+Unzip the downloaded full-series archive so that all `.dcm` slices are inside a single directory before loading it in the app.
 
 ---
 
